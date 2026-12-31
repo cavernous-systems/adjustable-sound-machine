@@ -6,8 +6,6 @@ import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.os.Build;
 
-import androidx.annotation.RequiresApi;
-
 class AudioParams {
     final static int STREAM_TYPE = AudioManager.STREAM_MUSIC;
     final static int CHANNEL_CONFIG = AudioFormat.CHANNEL_OUT_STEREO;
@@ -27,7 +25,6 @@ class AudioParams {
         BUF_SAMPLES = BUF_BYTES / BYTES_PER_SAMPLE;
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
     static AudioAttributes makeAudioAttributes() {
         return new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)

@@ -1,18 +1,42 @@
-ChromaDoze creates an infinite stream of custom-colored noise. Simply draw the sound you want to hear.
+# Adjustable Sound Machine
 
-It is intended to be used as a sleep sound generator.  It provides rapid feedback to adjustments in the spectrum, and is designed to minimize CPU usage in the steady state.
+A sleep sound machine for Android. Every sound is generated on the phone, so nothing loops and nothing is downloaded.
 
-It works by running shaped white noise through an Inverse Discrete Cosine Transform, generating a few megabytes of distinct audio blocks.  The steady-state behavior selects blocks at random, and smoothly crossfades between them.
+Adjustable Sound Machine is a new app built on the sound engine from [ChromaDoze](https://github.com/pmarks-net/chromadoze) by Paul Marks.
 
-Made in 2010 and it still works! You wouldn't believe how often Android deprecates stuff.
+## What it does
 
-Here's its [page on Google Play](https://play.google.com/store/apps/details?id=net.pmarks.chromadoze).
+- **Named presets and favorites.** Ten sounds are built in, and you can save as many of your own as you like.
+- **Cycling.** Pick several sounds. The app rests on each one for 1 minute to 2 hours, then blends into the next over 5 seconds to 5 minutes.
+- **Node editor.** Drag 32 nodes to shape a sound, from 100 Hz at the bottom of the screen to 20 kHz at the top. A drag can move one node or pull its neighbors along.
+- **Volume swell.** Makes a sound rise and fall like waves.
+- **Media controls** in the notification shade and on the lock screen, plus a home screen widget and a quick settings tile.
+- **Gradual on and off.** Sound fades in and out over 2 seconds, or anywhere from 1 second to 1 minute.
+- **Steady volume.** Notification sounds play over the noise and don't turn it down. It still goes silent for calls and alarms.
 
-Screenshots:
+It needs Android 8.0 or newer.
 
-<img src='misc/screenshot1.png?raw=true' width='360px'>
-<img src='misc/screenshot2.png?raw=true' width='360px'>
-<img src='misc/screenshot3.png?raw=true' width='360px'>
+## Building
 
-<br><br><br>
-Donate: https://liberapay.com/pmarks
+You need JDK 17 or newer and the Android SDK.
+
+    ./gradlew testDebugUnitTest assembleDebug
+
+The app is written to `app/build/outputs/apk/debug/app-debug.apk`. The GitHub workflow in `.github/workflows/build.yml` does the same on every push and attaches the APK to the run.
+
+## Where things are
+
+| Path | Contents |
+| --- | --- |
+| `net/pmarks/chromadoze` | ChromaDoze's sound engine, nearly unchanged. `NoiseEngine` is the way in. |
+| `adjustablesoundmachine/Mixer.kt` | Blends between sounds by running two engines at once |
+| `adjustablesoundmachine/PlaybackService.kt` | Background playback, media controls, and the cycle timer |
+| `adjustablesoundmachine/SoundStore.kt` | All app state and saving |
+| `adjustablesoundmachine/Presets.kt` | The built-in sounds |
+| `adjustablesoundmachine/ui` | The screens |
+
+On the phone the app is called Sound Machine.
+
+## License
+
+GNU General Public License v3. See `LICENSE` and `NOTICE`.

@@ -6,7 +6,6 @@ import android.os.SystemClock;
 import org.jtransforms.dct.FloatDCT_1D;
 
 class SampleGenerator {
-    private final NoiseService mNoiseService;
     private final AudioParams mParams;
     private final SampleShuffler mSampleShuffler;
     private final Thread mWorkerThread;
@@ -20,9 +19,7 @@ class SampleGenerator {
     private FloatDCT_1D mDct;
     private final XORShiftRandom mRandom = new XORShiftRandom();  // Not thread safe.
 
-    public SampleGenerator(NoiseService noiseService, AudioParams params,
-                           SampleShuffler sampleShuffler) {
-        mNoiseService = noiseService;
+    public SampleGenerator(AudioParams params, SampleShuffler sampleShuffler) {
         mParams = params;
         mSampleShuffler = sampleShuffler;
 
@@ -71,7 +68,6 @@ class SampleGenerator {
             if (newSpectrum != null && !newSpectrum.sameSpectrum(spectrum)) {
                 spectrum = newSpectrum;
                 state.reset();
-                mNoiseService.updatePercentAsync(state.getPercent());
             } else if (waitMs == -1) {
                 // Nothing changed.  Keep waiting.
                 continue;
@@ -84,7 +80,6 @@ class SampleGenerator {
             if (mSampleShuffler.handleChunk(dctData, state.getStage())) {
                 // Not dropped.
                 state.advance();
-                mNoiseService.updatePercentAsync(state.getPercent());
             }
 
             // Avoid burning the CPU while the user is scrubbing.  For the

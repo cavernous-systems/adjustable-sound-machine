@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="night">#FF10141F</color>
+    <color name="panel">#FF1B2233</color>
+    <color name="moonlight">#FFE6E9F2</color>
+    <color name="dusk">#FF9AA5BF</color>
 
-    <style name="Theme.ChromaDozeTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="colorPrimary">@color/dark_purple</item>
-        <item name="colorPrimaryDark">@color/black</item>
-        <item name="colorAccent">@color/holo_blue_light</item>
-        <item name="android:textColorLink">@color/holo_blue_light</item>
+    <style name="Theme.SoundMachine" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorBackground">@color/night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-
 </resources>

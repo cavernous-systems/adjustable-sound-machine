@@ -1,25 +1,50 @@
-apply plugin: 'com.android.application'
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
 
 android {
+    namespace 'io.github.elvishcraftsman.adjustablesoundmachine'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'net.pmarks.chromadoze'
-        minSdkVersion 14
-        targetSdkVersion 36
+        applicationId 'io.github.elvishcraftsman.adjustablesoundmachine'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
     }
 
     buildTypes {
         release {
             minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.txt'
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.txt'
         }
     }
-    namespace 'net.pmarks.chromadoze'
+
+    buildFeatures {
+        compose true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
 }
 
 dependencies {
-    // >= 1.7.0 requires minSdkVersion 21.  Let's stay on 14 for now.
-    implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'androidx.media:media:1.6.0'
+    implementation platform('androidx.compose:compose-bom:2025.06.01')
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+
+    testImplementation 'junit:junit:4.13.2'
+    // The org.json classes in android.jar are empty stubs outside a device.
+    testImplementation 'org.json:json:20240303'
 }

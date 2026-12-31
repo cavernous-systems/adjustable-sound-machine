@@ -1,9 +1,15 @@
-ChromaDoze
-Copyright (C) 2010-2025 Paul Marks https://pmarks.net
+Adjustable Sound Machine
 
 This software is licensed under the GNU General Public License v3.
 A copy of the full license text may be found in the LICENSE file.
 
+Adjustable Sound Machine is a modified version of ChromaDoze 4.4:
+Copyright (C) 2010-2025 Paul Marks https://pmarks.net
+https://github.com/pmarks-net/chromadoze
+
+Changes made in December 2026: the user interface, playback service, and storage
+were replaced. The sound engine in net.pmarks.chromadoze was kept, with progress
+reporting removed and NoiseEngine added.
+
 Third-party libraries:
 - JTransforms, Copyright 2015 Piotr Wendykier
-- DragSortListView, Copyright 2013 Carl Bauer
