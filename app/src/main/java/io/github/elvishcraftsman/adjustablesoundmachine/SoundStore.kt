@@ -1,6 +1,7 @@
 package io.github.elvishcraftsman.adjustablesoundmachine
 
 import android.content.SharedPreferences
+import android.os.SystemClock
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,14 +32,20 @@ data class AppState(
     /** Goes up with every deliberate change of sound, which restarts the cycle's rest. */
     val changeCount: Int = 0,
     val lastPause: Pair<PauseReason, Long>? = null,
+    val cycleStep: CycleStep? = null,
 ) {
     val sounds: List<Sound> get() = userSounds + Presets.all
     val selected: Sound get() = sounds.find { it.id == selectedId } ?: Presets.all.first()
     val current: Sound get() = draft ?: selected
     val cycling: Boolean get() = cycle.on && cycle.canRun && draft == null
 
+    /** The cycle's progress, unless it is out of date because the sound changed while paused. */
+    val currentStep: CycleStep? get() = cycleStep?.takeIf { it.change == changeCount }
+
     companion object {
         const val QUICK_BLEND = 1.5f
+        /** Hearing a change right away matters more in the editor than smoothness. */
+        const val EDITOR_BLEND = .2f
         val FADE_SECONDS = listOf(1, 2, 3, 5, 10, 15, 20, 30, 45, 60)
     }
 }
@@ -47,13 +54,57 @@ data class AppState(
  * Everything the app knows, shared by the screens, the service, the widget, and the tile.
  * Use it from the main thread only.
  */
-class SoundStore(private val prefs: SharedPreferences) {
+class SoundStore(
+    private val prefs: SharedPreferences,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+) {
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppState> = _state.asStateFlow()
 
     private fun update(save: Boolean = true, change: (AppState) -> AppState) {
-        _state.value = change(_state.value)
+        _state.value = change(_state.value).withCycleStep()
         if (save) save()
+    }
+
+    /** Starts, pauses, resumes, or ends the cycle's current turn to match everything else. */
+    private fun AppState.withCycleStep(): AppState {
+        val old = cycleStep
+        if (!cycling) return if (old == null) this else copy(cycleStep = null)
+        if (!playing) {
+            return if (old == null || old.pausedAt != null) this
+            else copy(cycleStep = old.copy(pausedAt = clock()))
+        }
+        val restMs = cycle.restMinutes * 60_000L
+        val inOrder = stepThrough(cycle.soundIds, selectedId, 1, cycle.shuffle)
+        if (old == null || old.change != changeCount) {
+            // There is nothing to blend from when the sound is only now turning on.
+            val blending = old != null && old.pausedAt == null
+            return copy(
+                cycleStep = CycleStep(
+                    soundId = selectedId,
+                    fromId = if (blending) old?.soundId else null,
+                    nextId = inOrder,
+                    startedAt = clock(),
+                    blendMs = if (blending) (blendSeconds * 1000).toLong() else 0,
+                    restMs = restMs,
+                    change = changeCount,
+                )
+            )
+        }
+        // Don't reshuffle the next sound every time something unrelated changes.
+        val keepNext = cycle.shuffle && old.nextId in cycle.soundIds && old.nextId != selectedId
+        // After a pause, carry on from the same place, but don't repeat an interrupted blend.
+        val startedAt =
+            if (old.pausedAt == null) old.startedAt
+            else clock() - maxOf(old.pausedAt - old.startedAt, old.blendMs)
+        return copy(
+            cycleStep = old.copy(
+                nextId = if (keepNext) old.nextId else inOrder,
+                startedAt = startedAt,
+                restMs = restMs,
+                pausedAt = null,
+            )
+        )
     }
 
     // Playing
@@ -72,7 +123,7 @@ class SoundStore(private val prefs: SharedPreferences) {
     }
 
     /** Next and previous buttons. These stay within the cycle or the favorites when they apply. */
-    fun skip(step: Int) = update {
+    fun skip(places: Int) = update {
         if (it.draft != null) return@update it
         val favorites = it.sounds.map(Sound::id).filter(it.favorites::contains)
         val ids = when {
@@ -80,13 +131,17 @@ class SoundStore(private val prefs: SharedPreferences) {
             favorites.size >= 2 && it.selectedId in favorites -> favorites
             else -> it.sounds.map(Sound::id)
         }
-        it.moveTo(stepThrough(ids, it.selectedId, step, it.cycling && it.cycle.shuffle), AppState.QUICK_BLEND)
+        // Next goes where the screen says it will, even in random order.
+        val planned = it.currentStep?.nextId?.takeIf { places == 1 }
+        val id = planned ?: stepThrough(ids, it.selectedId, places, it.cycling && it.cycle.shuffle)
+        it.moveTo(id, AppState.QUICK_BLEND)
     }
 
     /** The cycle finished resting on a sound. */
     fun advanceCycle() = update {
         if (!it.cycling) return@update it
-        val next = stepThrough(it.cycle.soundIds, it.selectedId, 1, it.cycle.shuffle)
+        val next = it.currentStep?.nextId
+            ?: stepThrough(it.cycle.soundIds, it.selectedId, 1, it.cycle.shuffle)
         it.moveTo(next, it.cycle.blendSeconds.toFloat())
     }
 
@@ -141,11 +196,11 @@ class SoundStore(private val prefs: SharedPreferences) {
 
     fun edit(id: String) = update {
         val sound = it.sounds.find { s -> s.id == id } ?: return@update it
-        it.copy(selectedId = id, draft = sound, blendSeconds = AppState.QUICK_BLEND)
+        it.copy(selectedId = id, draft = sound, blendSeconds = AppState.EDITOR_BLEND)
     }
 
     fun editNew() = update {
-        it.copy(draft = Sound(NEW_ID, "New sound", Presets.flat), blendSeconds = AppState.QUICK_BLEND)
+        it.copy(draft = Sound(NEW_ID, "New sound", Presets.flat), blendSeconds = AppState.EDITOR_BLEND)
     }
 
     /** Called many times per second during a drag, so it leaves saving to [save]. */

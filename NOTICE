@@ -9,7 +9,7 @@ https://github.com/pmarks-net/chromadoze
 
 Changes made in December 2026: the user interface, playback service, and storage
 were replaced. The sound engine in net.pmarks.chromadoze was kept, with progress
-reporting removed and NoiseEngine added.
+reporting removed, NoiseEngine added, and a shorter fade-in at startup.
 
 Third-party libraries:
 - JTransforms, Copyright 2015 Piotr Wendykier

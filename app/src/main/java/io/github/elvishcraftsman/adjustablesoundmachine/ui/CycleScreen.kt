@@ -55,6 +55,9 @@ fun CycleScreen(state: AppState, store: SoundStore, host: HostActions, onBack: (
                         detail = if (cycle.canRun) null else "Add at least two sounds first",
                         enabled = cycle.canRun,
                     )
+                    state.currentStep?.let {
+                        CycleProgress(state, it, Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp))
+                    }
                     ChoiceSlider("Stay on each sound", Cycle.REST_MINUTES, cycle.restMinutes, ::minutesText) {
                         store.setCycle(cycle.copy(restMinutes = it))
                     }

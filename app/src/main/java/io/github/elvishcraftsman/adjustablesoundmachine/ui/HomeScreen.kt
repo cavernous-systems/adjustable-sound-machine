@@ -141,6 +141,11 @@ private fun CycleCard(state: AppState, open: () -> Unit) {
             .clickable(onClick = open)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
+        val step = state.currentStep
+        if (step != null) {
+            CycleProgress(state, step)
+            return@Column
+        }
         Text(
             if (state.cycling) "Cycle is on" else "Cycle through sounds",
             color = if (state.cycling) Lamp else Moonlight,

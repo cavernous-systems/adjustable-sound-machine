@@ -10,6 +10,7 @@ import org.junit.Test
 
 class SoundStoreTest {
     private val saved = HashMap<String, String>()
+    private var now = 1_000_000L
 
     /** Just the few SharedPreferences methods that the store calls. */
     private val prefs: SharedPreferences = fake { name, args ->
@@ -29,7 +30,7 @@ class SoundStoreTest {
             handle(method.name, args ?: emptyArray()) ?: if (method.returnType.isInstance(self)) self else null
         } as T
 
-    private val store = SoundStore(prefs)
+    private val store = SoundStore(prefs) { now }
     private val state get() = store.state.value
 
     @Test
@@ -40,7 +41,7 @@ class SoundStoreTest {
         assertNull(state.draft)
         assertEquals("My rain", state.selected.name)
         assertFalse(state.selected.builtIn)
-        assertEquals("My rain", SoundStore(prefs).state.value.selected.name)
+        assertEquals("My rain", SoundStore(prefs) { now }.state.value.selected.name)
     }
 
     @Test
@@ -115,9 +116,83 @@ class SoundStoreTest {
     fun restartKnowsWhetherSoundWasPlaying() {
         assertFalse(store.wasPlaying)
         store.setPlaying(true)
-        assertTrue(SoundStore(prefs).wasPlaying)
-        assertFalse(SoundStore(prefs).state.value.playing)
+        assertTrue(SoundStore(prefs) { now }.wasPlaying)
+        assertFalse(SoundStore(prefs) { now }.state.value.playing)
         store.setPlaying(false, PauseReason.OTHER_APP)
-        assertFalse(SoundStore(prefs).wasPlaying)
+        assertFalse(SoundStore(prefs) { now }.wasPlaying)
+    }
+
+    private val minute = 60_000L
+
+    private fun startCycle(shuffle: Boolean = false) {
+        store.select("rain")
+        store.setCycle(Cycle(true, listOf("rain", "wind", "pink", "fan"), 10, 60, shuffle))
+        store.setPlaying(true)
+    }
+
+    @Test
+    fun cycleStepTracksBlendAndRest() {
+        startCycle()
+        // Nothing to blend from at the start, so the first turn is all rest.
+        assertEquals(now + 10 * minute, state.currentStep!!.endsAt)
+        assertEquals("wind", state.currentStep!!.nextId)
+        now = state.currentStep!!.endsAt
+        store.advanceCycle()
+        val step = state.currentStep!!
+        assertEquals("wind", step.soundId)
+        assertEquals("rain", step.fromId)
+        assertEquals("pink", step.nextId)
+        assertEquals(now + 11 * minute, step.endsAt)
+    }
+
+    @Test
+    fun pausingFreezesTheCycleAndPlayingCarriesOn() {
+        startCycle()
+        now += 4 * minute
+        store.setPlaying(false)
+        now += 30 * minute
+        assertEquals(4 * minute, state.currentStep!!.elapsed(now))
+        store.setPlaying(true)
+        assertEquals(now + 6 * minute, state.currentStep!!.endsAt)
+    }
+
+    @Test
+    fun anInterruptedBlendIsNotRepeated() {
+        startCycle()
+        store.advanceCycle()
+        now += 20_000
+        store.setPlaying(false)
+        store.setPlaying(true)
+        assertEquals(now + 10 * minute, state.currentStep!!.endsAt)
+    }
+
+    @Test
+    fun changingTheRestKeepsTheElapsedTime() {
+        startCycle()
+        now += 4 * minute
+        store.setCycle(state.cycle.copy(restMinutes = 20))
+        assertEquals(now + 16 * minute, state.currentStep!!.endsAt)
+    }
+
+    @Test
+    fun randomOrderPlaysTheSoundItAnnounced() {
+        startCycle(shuffle = true)
+        repeat(20) {
+            val announced = state.currentStep!!.nextId
+            store.setVolume(it / 20f)
+            assertEquals(announced, state.currentStep!!.nextId)
+            if (it % 2 == 0) store.advanceCycle() else store.skip(1)
+            assertEquals(announced, state.selectedId)
+        }
+    }
+
+    @Test
+    fun cycleStepEndsWithTheCycle() {
+        startCycle()
+        store.edit("rain")
+        assertNull(state.currentStep)
+        store.discardDraft()
+        store.select("fan")
+        assertNull(state.currentStep)
     }
 }

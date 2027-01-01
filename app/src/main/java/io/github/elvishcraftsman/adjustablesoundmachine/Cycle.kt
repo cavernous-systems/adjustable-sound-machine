@@ -20,6 +20,28 @@ data class Cycle(
     }
 }
 
+/**
+ * One sound's turn in the cycle: blending in for [blendMs], then resting for [restMs].
+ * Times are in milliseconds on the store's clock.
+ */
+data class CycleStep(
+    val soundId: String,
+    /** The sound being blended out of, if this turn began with a blend. */
+    val fromId: String?,
+    val nextId: String,
+    val startedAt: Long,
+    val blendMs: Long,
+    val restMs: Long,
+    /** The [AppState.changeCount] this turn belongs to. */
+    val change: Int,
+    val pausedAt: Long? = null,
+) {
+    /** When the blend into the next sound starts. */
+    val endsAt: Long get() = startedAt + blendMs + restMs
+
+    fun elapsed(now: Long): Long = ((pausedAt ?: now) - startedAt).coerceIn(0, blendMs + restMs)
+}
+
 /** The id that is [step] places after [current], wrapping around at the ends. */
 fun stepThrough(
     ids: List<String>,

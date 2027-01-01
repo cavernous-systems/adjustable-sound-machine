@@ -477,7 +477,8 @@ class SampleShuffler {
         // stored as [0, 32767].
         private final short mTweakedSine[];
 
-        private int mPos = QUIET_POS;
+        // Start at full volume, so a sound with a long swell is heard right away.
+        private int mPos = LOUD_POS;
         private final int mSpeed;
 
         public AmpWave(float minVol, float period /* seconds */) {
@@ -629,8 +630,10 @@ class SampleShuffler {
                 return;
             }
 
-            // Apply a fade-in effect on startup (half-period = 1sec)
-            AmpWave fadeIn = new AmpWave(0, 2);
+            // Apply a fade-in effect on startup (half-period = 50ms).
+            // This only prevents a pop.  Mixer.kt does the longer fades.
+            AmpWave fadeIn = new AmpWave(0, .1f);
+            fadeIn.mPos = AmpWave.QUIET_POS;
 
             // Aim to write half of the AudioTrack's buffer per iteration,
             // but FADE_LEN is the bare minimum to avoid errors.

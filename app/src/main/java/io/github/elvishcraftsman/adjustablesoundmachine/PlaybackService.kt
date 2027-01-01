@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -131,16 +132,11 @@ class PlaybackService : Service() {
             store.state.map { it.volume }.distinctUntilChanged().collect { applyVolume() }
         }
         launch {
-            store.state
-                .map { Triple(it.cycling, it.changeCount, it.cycle.restMinutes) }
-                .distinctUntilChanged()
-                .collectLatest { (cycling, _, restMinutes) ->
-                    if (!cycling) return@collectLatest
-                    // Let the blend finish first, so the rest is spent on the sound itself.
-                    delay((store.state.value.blendSeconds * 1000).toLong())
-                    delay(restMinutes * 60_000L)
-                    store.advanceCycle()
-                }
+            store.state.map { it.cycleStep }.distinctUntilChanged().collectLatest { step ->
+                if (step == null || step.pausedAt != null) return@collectLatest
+                delay(step.endsAt - SystemClock.elapsedRealtime())
+                store.advanceCycle()
+            }
         }
     }
 
@@ -152,8 +148,9 @@ class PlaybackService : Service() {
             val sound = state.current
             val old = playing
             val draftId = state.draft?.id
+            if (draftId != null && editing == null) mixer.finishTurningOn()
             when {
-                old == null || mixer.isEmpty -> mixer.turnOn(sound, state.fadeSeconds.toFloat())
+                old == null || mixer.isEmpty -> mixer.turnOn(sound, fadeSeconds(state))
                 old.sameAudio(sound) -> Unit
                 draftId != null && draftId == editing -> mixer.adjust(sound)
                 else -> mixer.blendTo(sound, state.blendSeconds)
@@ -167,23 +164,27 @@ class PlaybackService : Service() {
     private fun pause(reason: PauseReason? = null) {
         if (!store.state.value.playing) return
         store.setPlaying(false, reason)
+        val fade = fadeSeconds(store.state.value)
         // Get out of the way quickly when another app starts playing.
-        val longest = if (reason == PauseReason.OTHER_APP) 1 else Int.MAX_VALUE
-        end(KEEP_CONTROLS_MS, minOf(store.state.value.fadeSeconds, longest))
+        end(KEEP_CONTROLS_MS, if (reason == PauseReason.OTHER_APP) minOf(fade, 1f) else fade)
     }
+
+    /** The editor is for listening closely, so there the sound turns on and off at once. */
+    private fun fadeSeconds(state: AppState): Float =
+        if (state.draft != null) AppState.EDITOR_BLEND else state.fadeSeconds.toFloat()
 
     /** The user swiped the controls away. */
     private fun close() {
         if (store.state.value.playing) store.setPlaying(false)
-        end(0, store.state.value.fadeSeconds)
+        end(0, fadeSeconds(store.state.value))
     }
 
-    private fun end(keepControlsMs: Long, fadeSeconds: Int) {
+    private fun end(keepControlsMs: Long, fadeSeconds: Float) {
         following?.cancel()
         following = null
         ending?.cancel()
         ending = scope.launch {
-            mixer.turnOff(fadeSeconds.toFloat())
+            mixer.turnOff(fadeSeconds)
             setFocus(false)
             if (wakeLock.isHeld) wakeLock.release()
             delay(keepControlsMs)

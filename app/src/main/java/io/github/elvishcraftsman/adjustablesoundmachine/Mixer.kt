@@ -49,8 +49,13 @@ class Mixer(private val scope: CoroutineScope) {
         } else if (last.sound.sameAudio(sound)) {
             startFading()
         } else {
-            blendTo(sound, AppState.QUICK_BLEND)
+            blendTo(sound, minOf(seconds, AppState.QUICK_BLEND))
         }
+    }
+
+    /** Cuts a slow start short. */
+    fun finishTurningOn() {
+        if (powerTarget == 1f) powerPerSecond = 1f / AppState.EDITOR_BLEND
     }
 
     /** Turns off gradually, returning once it is silent. */

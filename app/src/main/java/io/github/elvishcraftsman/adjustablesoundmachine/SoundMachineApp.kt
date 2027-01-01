@@ -18,15 +18,12 @@ class SoundMachineApp : Application() {
     override fun onCreate() {
         super.onCreate()
         store = SoundStore(getSharedPreferences("sounds", MODE_PRIVATE))
-        // Keep the widget and tile in step with whatever changed the state.
+        // Keep the widget in step with whatever changed the state.
         scope.launch {
             store.state
                 .map { Triple(it.playing, it.current.name, it.cycling) }
                 .distinctUntilChanged()
-                .collect {
-                    PlayerWidget.refresh(this@SoundMachineApp)
-                    PlayTileService.refresh(this@SoundMachineApp)
-                }
+                .collect { PlayerWidget.refresh(this@SoundMachineApp) }
         }
     }
 }
