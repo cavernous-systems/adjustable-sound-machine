@@ -13,8 +13,38 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Test
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      # Forks don't have the signing key, so they get a debug build as well.
+      - name: Build
+        id: build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export KEYSTORE_FILE="$RUNNER_TEMP/signing.p12"
+            trap 'rm -f "$KEYSTORE_FILE"' EXIT
+            printf %s "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            ./gradlew --no-daemon assembleRelease
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No signing key is set, so this build can't update an installed app."
+            ./gradlew --no-daemon assembleRelease assembleDebug
+          fi
+
+      - name: Upload signed app
+        if: steps.build.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
         with:
-          name: adjustable-sound-machine-apk
+          name: sound-machine-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - name: Upload debug app
+        if: steps.build.outputs.signed != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sound-machine-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

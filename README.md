@@ -22,7 +22,16 @@ You need JDK 17 or newer and the Android SDK.
 
     ./gradlew testDebugUnitTest assembleDebug
 
-The app is written to `app/build/outputs/apk/debug/app-debug.apk`. The GitHub workflow in `.github/workflows/build.yml` does the same on every push and attaches the APK to the run.
+The app is written to `app/build/outputs/apk/debug/app-debug.apk`. The GitHub workflow in `.github/workflows/build.yml` tests and builds the app on every push and attaches the APK to the run.
+
+### Signing
+
+Android only installs an update if it is signed with the same key as the installed app. The workflow signs the app when the repository has two secrets:
+
+- `KEYSTORE_BASE64`: a PKCS12 key file, encoded with `base64 -w0`. The key's alias must be `sound-machine`.
+- `KEYSTORE_PASSWORD`: the password for that file.
+
+Without them, it builds a debug app with a temporary key.
 
 ## Where things are
 

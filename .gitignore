@@ -5,3 +5,8 @@
 /.idea
 build/
 *.iml
+
+# Signing keys
+*.p12
+*.jks
+*.keystore
