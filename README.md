@@ -4,6 +4,10 @@ A sleep sound machine for Android. Every sound is generated on the phone, so not
 
 Adjustable Sound Machine is a new app built on the sound engine from [ChromaDoze](https://github.com/pmarks-net/chromadoze) by Paul Marks.
 
+## Install
+
+[Download the newest version](https://github.com/cavernous-systems/adjustable-sound-machine/releases/latest/download/sound-machine.apk) on your phone and open it. Android will ask you to allow installs from your browser. New versions install over the old one and keep your sounds.
+
 ## What it does
 
 - **Named presets and favorites.** Ten sounds are built in, and you can save as many of your own as you like.
@@ -23,6 +27,10 @@ You need JDK 17 or newer and the Android SDK.
     ./gradlew testDebugUnitTest assembleDebug
 
 The app is written to `app/build/outputs/apk/debug/app-debug.apk`. The GitHub workflow in `.github/workflows/build.yml` tests and builds the app on every push and attaches the APK to the run.
+
+### Releasing
+
+Raise `versionCode` and `versionName` in `app/build.gradle`, add a section for the new version to `CHANGELOG.md`, and push to `main`. The workflow publishes the signed app as a GitHub release.
 
 ### Signing
 

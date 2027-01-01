@@ -7,6 +7,8 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.build.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,6 +30,7 @@ jobs:
             trap 'rm -f "$KEYSTORE_FILE"' EXIT
             printf %s "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
             ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk sound-machine.apk
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::No signing key is set, so this build can't update an installed app."
@@ -39,7 +42,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sound-machine-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: sound-machine.apk
           if-no-files-found: error
       - name: Upload debug app
         if: steps.build.outputs.signed != 'true'
@@ -48,3 +51,40 @@ jobs:
           name: sound-machine-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  # Publishes a release the first time a new versionName reaches main.
+  release:
+    needs: apk
+    if: github.ref == 'refs/heads/main' && needs.apk.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for a new version
+        id: version
+        run: |
+          version=$(sed -n "s/^ *versionName '\(.*\)'$/\1/p" app/build.gradle)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "Version $version is already released."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.new == 'true'
+        with:
+          name: sound-machine-apk
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # The notes are this version's section of the changelog.
+          awk -v want="## $VERSION" '$0 == want {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" sound-machine.apk --target "$GITHUB_SHA" \
+            --title "Sound Machine $VERSION" --notes-file notes.md
